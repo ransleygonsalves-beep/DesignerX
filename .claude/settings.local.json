@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(node -e \"const fs=require\\('fs'\\); const c=fs.readFileSync\\('dist/content.js','utf8'\\); console.log\\(c.substring\\(0,5000\\)\\)\")",
+      "Bash(node -e \"const fs=require\\('fs'\\); const c=fs.readFileSync\\('dist/content.js','utf8'\\); console.log\\(c.substring\\(5000,9000\\)\\)\")",
+      "Bash(python3 *)",
+      "Bash(grep -oP 'DEACTIVATED.{0,100}' /Users/ruricamaral/Documents/designerx/dist/assets/sidepanel-CRpMuMsr.js)"
+    ]
+  }
+}
