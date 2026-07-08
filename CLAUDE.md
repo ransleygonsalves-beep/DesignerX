@@ -2,7 +2,7 @@
 
 ## What this app does
 
-DesignerX is a Chrome extension for UAT (User Acceptance Testing). Designers visit any website, activate annotation mode, click anywhere to drop numbered pins with severity-tagged comments or drag to highlight a rectangular area, optionally record the tab as a video, export a full-site PDF report, or generate a shareable link so developers can view annotations live on the real page.
+DesignerX is a Chrome extension for UAT (User Acceptance Testing). Designers visit any website, activate annotation mode, click anywhere to drop numbered pins with severity-tagged comments or drag to highlight a rectangular area, record the screen (with optional mic audio), attach multiple video recording entries (each with a link and a comment), export a full-site PDF report, or generate a shareable link so developers can view annotations and recordings live on the real page.
 
 ## Important: no source files
 
@@ -48,6 +48,9 @@ Three JS bundles loaded by Chrome's extension runtime:
 | `dist/content.js` | All in-page UI: pins, area overlays, drag-select, comment form, float iframe, share viewer |
 | `dist/assets/sidepanel-CRpMuMsr.js` | React sidebar app — all UI state and logic |
 | `dist/assets/export-ZZotpHiB.js` | PDF generation via jsPDF |
+| `dist/getperm.html` | Popup page shown when mic permission is needed (opened via `window.open`) |
+| `dist/getperm.js` | Calls `getUserMedia`, sends `DX_PERM_OK`/`DX_PERM_ERR` to sidebar, closes popup |
+| `dist/icons/` | Extension icons at 16/32/48/128 px |
 
 ## Storage
 
@@ -56,7 +59,7 @@ All data lives in `chrome.storage.local`:
 | Key | Value | Written by |
 |---|---|---|
 | `dx_${pageUrl}` | `Annotation[]` | Content script on every annotation change |
-| `dx_vid_${pageUrl}` | `string` (URL) | Sidebar recording-link field |
+| `dx_recs_${pageUrl}` | `{id,link,comment}[]` | Sidebar on every add/delete recording entry |
 | `dx_overlay_${pageUrl}` | `string` (data URL) | Sidebar when designer uploads a design overlay image |
 | `dx_overlay_opacity_${pageUrl}` | `number` (0–1) | Sidebar opacity slider |
 | `dx_window_mode` | `"side"` \| `"float"` | Sidebar Float/Dock toggle; read by background on every icon click |
@@ -116,13 +119,17 @@ When the extension icon is clicked in float mode, `background.js` calls `sendInj
 
 ## Share link
 
-The "⛓ Copy Share Link" button serialises the current page's annotations (without screenshots) into the URL hash and copies it to clipboard:
+The "⛓ Copy Share Link" button serialises the current page's annotations and recording entries into the URL hash and copies it to clipboard:
 
 ```
-https://example.com/page#__dx__=[encodeURIComponent(JSON.stringify(annotations))]
+https://example.com/page#__dx__=[encodeURIComponent(JSON.stringify({a: annotations, r: recordings}))]
 ```
 
-On the receiving end, `content.js` checks `window.location.hash` on every page load. If it starts with `#__dx__=`, it decodes the data, calls `k()` to ensure the pins container exists, then calls `j(annotation)` for each annotation to render read-only pins. A "Viewing N shared annotations" toast appears for 5 seconds.
+The payload shape is `{a: Annotation[], r: {id,link,comment}[]}`. Older share links that serialised a bare array are still supported — `content.js` detects the format and handles both.
+
+On the receiving end, `content.js` checks `window.location.hash` on every page load. If it starts with `#__dx__=`, it decodes the data, renders read-only pins, and shows:
+- A "Viewing N annotations · M recordings" toast for 5 seconds.
+- If recordings are present, a floating **Recordings panel** listing each entry as a clickable link with its comment. The panel persists until dismissed with ×.
 
 Shared annotations are read-only — hovering shows the tooltip but annotation mode is not activated.
 
@@ -150,7 +157,25 @@ Area annotations additionally store `area.pageX/Y/W/H` (page pixels for overlay 
 
 ## Video recording
 
-Handled in the sidebar via `navigator.mediaDevices.getDisplayMedia()`. `MediaRecorder` collects chunks into a Blob, auto-downloaded as `.webm` on stop. The designer uploads the file externally and pastes a shareable URL into the **Recording link** field, stored under `dx_vid_${pageUrl}` and printed in the PDF export.
+### Screen capture + mic
+
+Recording is handled in the sidebar via `navigator.mediaDevices.getDisplayMedia({video:true,audio:false})`. An optional **Mic** toggle adds audio: when clicked, the sidebar checks `navigator.permissions.query({name:"microphone"})`:
+
+- **granted** — mic enabled immediately.
+- **prompt** — `window.open("getperm.html?mic", "_blank", "popup=yes")` opens a small popup that calls `getUserMedia` (Chrome will show its permission dialog there, not in the side panel where it would be auto-dismissed). The popup sends `DX_PERM_OK` / `DX_PERM_ERR` via `chrome.runtime.sendMessage`. After receiving the result the sidebar calls `chrome.tabs.update(origTab, {active:true})` to restore the original tab as `lastFocusedWindow`.
+- **denied** — shows an error message with instructions to allow in Chrome settings.
+
+At record-start, if mic is enabled, `getUserMedia({audio:true})` is called and its audio track is added to the display stream via `MediaStream.addTrack()`. All tracks are stopped in `MediaRecorder.onstop`. The recording is auto-downloaded as a `.webm` file.
+
+### Recording entries
+
+After recording, designers upload the `.webm` to Google Drive or Dropbox and add an entry in the sidebar. Each entry has a **link** (URL) and an optional **comment**. Multiple entries are supported per page.
+
+- **"+ Add Recording"** button reveals an inline form (link input + comment textarea + Add/Cancel).
+- Saved entries appear as cards with a clickable link, comment text, and a × delete button.
+- All entries are stored as `dx_recs_${pageUrl}` (a JSON array of `{id, link, comment}`).
+- Entries are included in the PDF export (one section per recording, with link and comment).
+- Entries are included in the share link payload under the `r` key.
 
 ## Common gotchas
 

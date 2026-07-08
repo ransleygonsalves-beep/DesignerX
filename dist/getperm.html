@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Instrument Sans',system-ui,sans-serif;background:#f9fafb;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.card{background:#fff;border-radius:12px;padding:24px 28px;box-shadow:0 4px 20px rgba(0,0,0,.12);text-align:center;max-width:300px;width:100%}
+.icon{font-size:30px;margin-bottom:12px}
+h2{font-size:14px;font-weight:700;color:#111827;margin-bottom:8px}
+p{font-size:12px;color:#6b7280;line-height:1.6}
+.note{margin-top:10px;font-size:11px;color:#9ca3af;font-style:italic}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon" id="ico">🎤</div>
+  <h2 id="ttl">Allow microphone access</h2>
+  <p id="msg">Click <strong>Allow</strong> when Chrome asks. Your mic will <strong>only activate while you are actively recording</strong> — never at other times.</p>
+  <p class="note" id="note">This window will close automatically.</p>
+</div>
+<script src="getperm.js"></script>
+</body>
+</html>
